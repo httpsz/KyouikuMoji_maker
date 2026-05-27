@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教育文字エディタ</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0a;
+    color: #e0e0e0;
+    font-family: 'Courier New', monospace;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  #sidebar {
+    width: 220px;
+    min-width: 220px;
+    background: #111;
+    border-right: 1px solid #222;
+    display: flex;
+    flex-direction: column;
+    padding: 20px 16px;
+    gap: 24px;
+  }
+
+  #sidebar h1 {
+    font-size: 13px;
+    letter-spacing: 0.15em;
+    color: #666;
+    text-transform: uppercase;
+  }
+
+  .section-label {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: #444;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .angle-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .angle-btn {
+    background: transparent;
+    border: 1px solid #2a2a2a;
+    color: #555;
+    padding: 8px 0;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .angle-btn.active {
+    border-color: #fff;
+    color: #fff;
+    background: #1a1a1a;
+  }
+
+  .angle-btn:hover {
+    border-color: #888;
+    color: #ccc;
+  }
+
+  .free-btn {
+    grid-column: span 2;
+    background: transparent;
+    border: 1px solid #2a2a2a;
+    color: #555;
+    padding: 8px 0;
+    font-family: 'Courier New', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    letter-spacing: 0.1em;
+    transition: all 0.15s;
+  }
+
+  .free-btn.active {
+    border-color: #888;
+    color: #aaa;
+    background: #1a1a1a;
+  }
+
+  .slider-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  input[type="range"] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 1px;
+    background: #333;
+    outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px;
+    height: 12px;
+    background: #fff;
+    cursor: pointer;
+    border-radius: 0;
+  }
+
+  .slider-val {
+    font-size: 11px;
+    color: #666;
+    min-width: 28px;
+    text-align: right;
+  }
+
+  .action-btn {
+    width: 100%;
+    background: transparent;
+    border: 1px solid #2a2a2a;
+    color: #666;
+    padding: 9px 0;
+    font-family: 'Courier New', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+
+  .action-btn:hover { border-color: #888; color: #ccc; background: #1a1a1a; }
+
+  .action-btn.danger { border-color: #3a1a1a; color: #664444; }
+  .action-btn.danger:hover { border-color: #ff4444; color: #ff6666; background: #1a0a0a; }
+
+  .action-btn.export { border-color: #1a2a1a; color: #446644; }
+  .action-btn.export:hover { border-color: #44ff44; color: #66ff66; background: #0a1a0a; }
+
+  #status {
+    font-size: 10px;
+    color: #444;
+    letter-spacing: 0.08em;
+    line-height: 1.6;
+    margin-top: auto;
+    min-height: 48px;
+  }
+
+  #status span { color: #888; }
+
+  #main {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #0a0a0a;
+  }
+
+  #canvas-wrap {
+    position: relative;
+    box-shadow: 0 0 80px rgba(0,0,0,0.8);
+  }
+
+  #canvas {
+    display: block;
+    cursor: crosshair;
+  }
+
+  #grid-canvas {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+    opacity: 0.07;
+  }
+
+  .btn-row { display: flex; flex-direction: column; gap: 6px; }
+
+  #line-count {
+    font-size: 10px;
+    color: #333;
+    letter-spacing: 0.08em;
+  }
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <h1>教育文字</h1>
+
+  <div>
+    <div class="section-label">角度スナップ</div>
+    <div class="angle-grid">
+      <button class="angle-btn active" data-angle="0">0°</button>
+      <button class="angle-btn active" data-angle="45">45°</button>
+      <button class="angle-btn active" data-angle="90">90°</button>
+      <button class="angle-btn active" data-angle="135">135°</button>
+      <button class="free-btn" data-angle="free">フリー</button>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label">線の太さ</div>
+    <div class="slider-row">
+      <input type="range" id="thickness" min="0.5" max="5" step="0.5" value="1.2">
+      <span class="slider-val" id="thickness-out">1.2</span>
+    </div>
+  </div>
+
+  <div>
+    <div class="section-label">グリッド</div>
+    <div class="slider-row">
+      <input type="range" id="grid-size" min="0" max="60" step="10" value="40">
+      <span class="slider-val" id="grid-out">40</span>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="action-btn" id="undo-btn">← 戻す (Z)</button>
+    <button class="action-btn danger" id="clear-btn">クリア</button>
+    <button class="action-btn export" id="export-btn">PNG 保存</button>
+  </div>
+
+  <div id="status">クリックして<br>始点を置く</div>
+  <div id="line-count">lines: 0</div>
+</div>
+
+<div id="main">
+  <div id="canvas-wrap">
+    <canvas id="grid-canvas" width="640" height="640"></canvas>
+    <canvas id="canvas" width="640" height="640"></canvas>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const gridCanvas = document.getElementById('grid-canvas');
+const gctx = gridCanvas.getContext('2d');
+const statusEl = document.getElementById('status');
+const thicknessInput = document.getElementById('thickness');
+const thicknessOut = document.getElementById('thickness-out');
+const gridInput = document.getElementById('grid-size');
+const gridOut = document.getElementById('grid-out');
+const lineCountEl = document.getElementById('line-count');
+
+let lines = [];
+let startPt = null;
+let previewEnd = null;
+let activeAngles = new Set([0, 45, 90, 135]);
+let freeMode = false;
+
+function drawGrid() {
+  const size = parseInt(gridInput.value);
+  gctx.clearRect(0, 0, gridCanvas.width, gridCanvas.height);
+  if (size === 0) return;
+  gctx.strokeStyle = '#fff';
+  gctx.lineWidth = 0.5;
+  for (let x = 0; x <= gridCanvas.width; x += size) {
+    gctx.beginPath();
+    gctx.moveTo(x, 0);
+    gctx.lineTo(x, gridCanvas.height);
+    gctx.stroke();
+  }
+  for (let y = 0; y <= gridCanvas.height; y += size) {
+    gctx.beginPath();
+    gctx.moveTo(0, y);
+    gctx.lineTo(gridCanvas.width, y);
+    gctx.stroke();
+  }
+}
+
+function snapToGrid(pt) {
+  const size = parseInt(gridInput.value);
+  if (size === 0) return pt;
+  return {
+    x: Math.round(pt.x / size) * size,
+    y: Math.round(pt.y / size) * size
+  };
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = '#fff';
+  ctx.lineCap = 'round';
+  for (const l of lines) {
+    ctx.lineWidth = l.w;
+    ctx.beginPath();
+    ctx.moveTo(l.x1, l.y1);
+    ctx.lineTo(l.x2, l.y2);
+    ctx.stroke();
+  }
+
+  if (startPt) {
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(startPt.x, startPt.y, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (startPt && previewEnd) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.lineWidth = parseFloat(thicknessInput.value);
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(startPt.x, startPt.y);
+    ctx.lineTo(previewEnd.x, previewEnd.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  lineCountEl.textContent = `lines: ${lines.length}`;
+}
+
+function getPos(e) {
+  const r = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / r.width;
+  const scaleY = canvas.height / r.height;
+  return snapToGrid({
+    x: (e.clientX - r.left) * scaleX,
+    y: (e.clientY - r.top) * scaleY
+  });
+}
+
+function snapAngle(dx, dy) {
+  if (freeMode || activeAngles.size === 0) return { x: dx, y: dy };
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len < 1) return { x: dx, y: dy };
+  const rawDeg = Math.atan2(-dy, dx) * 180 / Math.PI;
+  const candidates = [];
+  for (const a of activeAngles) { candidates.push(a, a + 180); }
+  let best = candidates[0], bestDiff = 999;
+  for (const c of candidates) {
+    let diff = Math.abs(((rawDeg - c) % 360 + 540) % 360 - 180);
+    if (diff < bestDiff) { bestDiff = diff; best = c; }
+  }
+  const rad = best * Math.PI / 180;
+  return { x: Math.cos(rad) * len, y: -Math.sin(rad) * len };
+}
+
+canvas.addEventListener('mousemove', e => {
+  if (!startPt) return;
+  const p = getPos(e);
+  const dx = p.x - startPt.x;
+  const dy = p.y - startPt.y;
+  const s = snapAngle(dx, dy);
+  previewEnd = { x: startPt.x + s.x, y: startPt.y + s.y };
+  const deg = ((Math.round(Math.atan2(-s.y, s.x) * 180 / Math.PI) % 180) + 180) % 180;
+  const len = Math.round(Math.sqrt(s.x * s.x + s.y * s.y));
+  statusEl.innerHTML = `角度: <span>${deg}°</span><br>長さ: <span>${len}px</span>`;
+  draw();
+});
+
+canvas.addEventListener('click', e => {
+  const p = getPos(e);
+  if (!startPt) {
+    startPt = p;
+    previewEnd = null;
+    statusEl.innerHTML = `始点: <span>(${Math.round(p.x)}, ${Math.round(p.y)})</span><br>終点をクリック`;
+    draw();
+    return;
+  }
+  const dx = p.x - startPt.x;
+  const dy = p.y - startPt.y;
+  const len = Math.sqrt(dx * dx + dy * dy);
+  if (len < 3) {
+    startPt = null; previewEnd = null;
+    statusEl.textContent = 'クリックして\n始点を置く';
+    draw(); return;
+  }
+  const s = snapAngle(dx, dy);
+  lines.push({ x1: startPt.x, y1: startPt.y, x2: startPt.x + s.x, y2: startPt.y + s.y, w: parseFloat(thicknessInput.value) });
+  startPt = null; previewEnd = null;
+  statusEl.textContent = 'クリックして\n始点を置く';
+  draw();
+});
+
+canvas.addEventListener('mouseleave', () => { previewEnd = null; draw(); });
+
+document.getElementById('undo-btn').addEventListener('click', () => {
+  if (startPt) { startPt = null; previewEnd = null; }
+  else lines.pop();
+  draw();
+});
+
+document.getElementById('clear-btn').addEventListener('click', () => {
+  if (!confirm('全ての線を削除しますか？')) return;
+  lines = []; startPt = null; previewEnd = null;
+  statusEl.textContent = 'クリックして\n始点を置く';
+  draw();
+});
+
+document.getElementById('export-btn').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.download = 'kyoiku_moji.png';
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+});
+
+thicknessInput.addEventListener('input', () => { thicknessOut.textContent = thicknessInput.value; });
+gridInput.addEventListener('input', () => {
+  gridOut.textContent = gridInput.value;
+  drawGrid();
+});
+
+document.querySelectorAll('.angle-btn, .free-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const a = btn.dataset.angle;
+    if (a === 'free') {
+      freeMode = !freeMode;
+      btn.classList.toggle('active', freeMode);
+      document.querySelectorAll('.angle-btn').forEach(b => {
+        b.classList.toggle('active', !freeMode);
+        if (!freeMode) activeAngles.add(parseInt(b.dataset.angle));
+        else activeAngles.clear();
+      });
+    } else {
+      freeMode = false;
+      document.querySelector('.free-btn').classList.remove('active');
+      const deg = parseInt(a);
+      if (activeAngles.has(deg)) { activeAngles.delete(deg); btn.classList.remove('active'); }
+      else { activeAngles.add(deg); btn.classList.add('active'); }
+    }
+  });
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'z' || e.key === 'Z') {
+    if (startPt) { startPt = null; previewEnd = null; }
+    else lines.pop();
+    draw();
+  }
+  if (e.key === 'Escape') {
+    startPt = null; previewEnd = null;
+    statusEl.textContent = 'クリックして\n始点を置く';
+    draw();
+  }
+});
+
+drawGrid();
+draw();
+</script>
+</body>
+</html>
